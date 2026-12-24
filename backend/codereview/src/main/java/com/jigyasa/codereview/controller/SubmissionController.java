@@ -1,71 +1,95 @@
 package com.jigyasa.codereview.controller;
 
-import com.jigyasa.codereview.dto.CodeSnippetRequest;
 import com.jigyasa.codereview.entity.CodeSubmission;
+import com.jigyasa.codereview.repository.CodeAnalysisRepository;
 import com.jigyasa.codereview.repository.CodeSubmissionRepository;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
-@CrossOrigin(origins = "http://localhost:5173")
 @RestController
 @RequestMapping("/api/submissions")
+@CrossOrigin(origins = "http://localhost:5173")
 public class SubmissionController {
 
     private final CodeSubmissionRepository submissionRepository;
+    private final CodeAnalysisRepository analysisRepository;
 
-    public SubmissionController(CodeSubmissionRepository submissionRepository) {
+    public SubmissionController(CodeSubmissionRepository submissionRepository,
+                                CodeAnalysisRepository analysisRepository) {
         this.submissionRepository = submissionRepository;
+        this.analysisRepository = analysisRepository;
     }
 
-    // 1. Upload .java file
     @PostMapping("/upload")
-    public ResponseEntity<?> uploadFile(
-            @RequestParam("file") MultipartFile file,
-            @RequestParam(value = "userEmail", required = false, defaultValue = "guest") String userEmail) {
+    public ResponseEntity<?> uploadFile(@RequestParam("file") MultipartFile file,
+                                        @RequestParam("userEmail") String userEmail) {
         try {
             if (file.isEmpty()) {
-                return ResponseEntity.badRequest().body("File is empty!");
+                return ResponseEntity.badRequest().body("Please select a non-empty .java file.");
             }
-            String fileName = file.getOriginalFilename();
-            if (fileName == null || !fileName.endsWith(".java")) {
-                return ResponseEntity.badRequest().body("Only .java files are allowed!");
+            String originalName = file.getOriginalFilename();
+            if (originalName == null || !originalName.endsWith(".java")) {
+                return ResponseEntity.badRequest().body("Only .java source files are allowed.");
             }
 
             String content = new String(file.getBytes(), StandardCharsets.UTF_8);
-            CodeSubmission submission = new CodeSubmission(fileName, content, "FILE", userEmail);
+
+            CodeSubmission submission = new CodeSubmission();
+            submission.setFileName(originalName);
+            submission.setCodeContent(content);
+            submission.setUserEmail(userEmail);
+            submission.setSubmissionType("FILE_UPLOAD");
+
             CodeSubmission saved = submissionRepository.save(submission);
             return ResponseEntity.ok(saved);
-        } catch (IOException e) {
-            return ResponseEntity.internalServerError().body("Failed to read file.");
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body("Failed to upload file: " + e.getMessage());
         }
     }
 
-    // 2. Paste code snippet
     @PostMapping("/snippet")
-    public ResponseEntity<?> submitSnippet(@RequestBody CodeSnippetRequest request) {
-        if (request.getCodeContent() == null || request.getCodeContent().isBlank()) {
-            return ResponseEntity.badRequest().body("Code content cannot be empty!");
-        }
-        String fileName = (request.getFileName() == null || request.getFileName().isBlank())
-                ? "Snippet.java"
-                : request.getFileName();
-        String email = (request.getUserEmail() == null || request.getUserEmail().isBlank())
-                ? "guest"
-                : request.getUserEmail();
+    public ResponseEntity<?> submitSnippet(@RequestBody Map<String, String> payload) {
+        String fileName = payload.getOrDefault("fileName", "Snippet.java");
+        String codeContent = payload.get("codeContent");
+        String userEmail = payload.get("userEmail");
 
-        CodeSubmission submission = new CodeSubmission(fileName, request.getCodeContent(), "SNIPPET", email);
+        if (codeContent == null || codeContent.trim().isEmpty()) {
+            return ResponseEntity.badRequest().body("Code content cannot be empty.");
+        }
+        if (!fileName.endsWith(".java")) {
+            fileName = fileName + ".java";
+        }
+
+        CodeSubmission submission = new CodeSubmission();
+        submission.setFileName(fileName);
+        submission.setCodeContent(codeContent);
+        submission.setUserEmail(userEmail);
+        submission.setSubmissionType("SNIPPET");
+
         CodeSubmission saved = submissionRepository.save(submission);
         return ResponseEntity.ok(saved);
     }
 
-    // 3. Get previous submissions (Review History ke liye)
     @GetMapping("/history")
-    public ResponseEntity<List<CodeSubmission>> getHistory(@RequestParam String userEmail) {
-        return ResponseEntity.ok(submissionRepository.findByUserEmailOrderBySubmittedAtDesc(userEmail));
+    public ResponseEntity<List<CodeSubmission>> getHistory(@RequestParam("userEmail") String userEmail) {
+        List<CodeSubmission> list = submissionRepository.findByUserEmailOrderBySubmittedAtDesc(userEmail);
+        return ResponseEntity.ok(list);
+    }
+
+    @DeleteMapping("/{id}")
+    @Transactional
+    public ResponseEntity<String> deleteSubmission(@PathVariable Long id) {
+        if (!submissionRepository.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        analysisRepository.deleteBySubmissionId(id);
+        submissionRepository.deleteById(id);
+        return ResponseEntity.ok("Submission deleted successfully.");
     }
 }

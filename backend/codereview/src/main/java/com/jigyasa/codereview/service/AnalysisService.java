@@ -17,11 +17,14 @@ public class AnalysisService {
 
     private final CodeSubmissionRepository submissionRepository;
     private final CodeAnalysisRepository analysisRepository;
+    private final AiReviewService aiReviewService;
 
     public AnalysisService(CodeSubmissionRepository submissionRepository,
-                           CodeAnalysisRepository analysisRepository) {
+                           CodeAnalysisRepository analysisRepository,
+                           AiReviewService aiReviewService) {
         this.submissionRepository = submissionRepository;
         this.analysisRepository = analysisRepository;
+        this.aiReviewService = aiReviewService;
     }
 
     public CodeAnalysisResult analyzeSubmission(Long submissionId) {
@@ -91,7 +94,18 @@ public class AnalysisService {
         result.setCyclomaticComplexity(cyclomatic);
         result.setAverageMethodLength(avgMethodLength);
         result.setMaintainabilityIndex(maintainabilityIndex);
-        result.setIssuesSummary(String.join("\n", issues));
+
+        String issuesSummary = String.join("\n", issues);
+        result.setIssuesSummary(issuesSummary);
+
+        // 8. Generate AI Code Review via Gemini API
+        String aiFeedback = aiReviewService.generateAiReview(
+                submission.getFileName(),
+                code,
+                issuesSummary
+        );
+        result.setAiReview(aiFeedback);
+
         result.setAnalyzedAt(LocalDateTime.now());
 
         return analysisRepository.save(result);

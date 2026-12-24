@@ -14,6 +14,8 @@ import {
     Loader2,
     X,
     Sparkles,
+    Bot,
+    Trash2,
 } from "lucide-react";
 
 const SUBMISSIONS_API = "http://localhost:8080/api/submissions";
@@ -140,7 +142,7 @@ export default function Dashboard() {
         try {
             const res = await axios.post(`${ANALYSIS_API}/${item.id}`);
             setSelectedReport({ fileName: item.fileName, data: res.data });
-            setLastSubmission(null); // Review hone ke baad green button hata dein
+            setLastSubmission(null);
         } catch (err) {
             console.error("Analysis failed", err);
             setStatus({
@@ -156,11 +158,9 @@ export default function Dashboard() {
         setAnalyzingId(item.id);
         setStatus({ type: "", message: "" });
         try {
-            // Pehle saved result fetch karo
             const res = await axios.get(`${ANALYSIS_API}/${item.id}`);
             setSelectedReport({ fileName: item.fileName, data: res.data });
         } catch {
-            // Agar pehle analyze nahi hua hai, toh ab analyze karke save kar do
             try {
                 const res = await axios.post(`${ANALYSIS_API}/${item.id}`);
                 setSelectedReport({ fileName: item.fileName, data: res.data });
@@ -173,6 +173,26 @@ export default function Dashboard() {
             }
         } finally {
             setAnalyzingId(null);
+        }
+    };
+
+    const handleDelete = async (item) => {
+        const confirmed = window.confirm(`Are you sure you want to delete "${item.fileName}"?`);
+        if (!confirmed) return;
+
+        try {
+            await axios.delete(`${SUBMISSIONS_API}/${item.id}`);
+            setHistory((prev) => prev.filter((h) => h.id !== item.id));
+            if (selectedReport?.fileName === item.fileName) {
+                setSelectedReport(null);
+            }
+            setStatus({
+                type: "success",
+                message: `"${item.fileName}" deleted from history.`,
+            });
+        } catch (err) {
+            console.error("Delete failed", err);
+            setStatus({ type: "error", message: "Failed to delete submission." });
         }
     };
 
@@ -272,6 +292,17 @@ export default function Dashboard() {
                             ))}
                     </div>
                 </div>
+
+                {/* AI Code Review Section */}
+                <div>
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-1.5">
+                        <Bot className="w-4 h-4 text-purple-400" />
+                        AI Code Review & Suggestions (Gemini)
+                    </h4>
+                    <div className="bg-slate-950 border border-purple-500/30 rounded-lg p-4 text-sm text-slate-200 whitespace-pre-wrap leading-relaxed font-sans">
+                        {selectedReport.data.aiReview || "No AI review available for this submission yet."}
+                    </div>
+                </div>
             </div>
         );
     };
@@ -328,7 +359,7 @@ export default function Dashboard() {
             <main className="flex-1 p-10 max-w-5xl">
                 <h2 className="text-3xl font-bold mb-2">Welcome, {userName}</h2>
                 <p className="text-slate-400 mb-8">
-                    Upload a .java file or paste a code snippet to run static analysis and complexity checks.
+                    Upload a .java file or paste a code snippet to run static analysis and AI-powered code reviews.
                 </p>
 
                 {/* Status Message */}
@@ -529,23 +560,32 @@ export default function Dashboard() {
                                                 </p>
                                             </div>
                                         </div>
-                                        <button
-                                            onClick={() => handleViewSavedOrAnalyze(item)}
-                                            disabled={analyzingId === item.id}
-                                            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-medium px-4 py-2 rounded-lg transition"
-                                        >
-                                            {analyzingId === item.id ? (
-                                                <>
-                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                                    Loading...
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <BarChart3 className="w-3.5 h-3.5" />
-                                                    View Review
-                                                </>
-                                            )}
-                                        </button>
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                onClick={() => handleViewSavedOrAnalyze(item)}
+                                                disabled={analyzingId === item.id}
+                                                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-medium px-4 py-2 rounded-lg transition"
+                                            >
+                                                {analyzingId === item.id ? (
+                                                    <>
+                                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                        Loading...
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <BarChart3 className="w-3.5 h-3.5" />
+                                                        View Review
+                                                    </>
+                                                )}
+                                            </button>
+                                            <button
+                                                onClick={() => handleDelete(item)}
+                                                className="p-2 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition"
+                                                title="Delete Submission"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        </div>
                                     </div>
                                 ))
                             )}

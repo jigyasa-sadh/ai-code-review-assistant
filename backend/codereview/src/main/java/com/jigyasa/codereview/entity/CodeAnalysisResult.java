@@ -47,6 +47,12 @@ public class CodeAnalysisResult {
     public void setMaintainabilityIndex(double maintainabilityIndex) { this.maintainabilityIndex = maintainabilityIndex; }
     public String getIssuesSummary() { return issuesSummary; }
     public void setIssuesSummary(String issuesSummary) { this.issuesSummary = issuesSummary; }
+    @Column(columnDefinition = "TEXT")
+    private String aiReview;
+
+    public String getAiReview() { return aiReview; }
+    public void setAiReview(String aiReview) { this.aiReview = aiReview; }
     public LocalDateTime getAnalyzedAt() { return analyzedAt; }
+
     public void setAnalyzedAt(LocalDateTime analyzedAt) { this.analyzedAt = analyzedAt; }
 }
