@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import ReactMarkdown from "react-markdown";
 import {
     Upload,
     Code2,
@@ -16,6 +17,9 @@ import {
     Sparkles,
     Bot,
     Trash2,
+    Copy,
+    Check,
+    Download,
 } from "lucide-react";
 
 const SUBMISSIONS_API = "http://localhost:8080/api/submissions";
@@ -42,9 +46,53 @@ export default function Dashboard() {
     // Analysis state
     const [analyzingId, setAnalyzingId] = useState(null);
     const [selectedReport, setSelectedReport] = useState(null); // { fileName, data }
+    const [copied, setCopied] = useState(false);
 
     const userEmail = localStorage.getItem("userEmail") || "guest@example.com";
     const userName = localStorage.getItem("userName") || "Jigyasa";
+
+    const buildReportText = () => {
+        if (!selectedReport) return "";
+        const d = selectedReport.data;
+        return `# Analysis Report: ${selectedReport.fileName}
+Analyzed at: ${new Date(d.analyzedAt).toLocaleString()}
+
+## Complexity Metrics
+- Lines of Code: ${d.linesOfCode}
+- Classes: ${d.numberOfClasses}
+- Methods: ${d.numberOfMethods}
+- Cyclomatic Complexity: ${d.cyclomaticComplexity}
+- Avg Method Length: ${d.averageMethodLength}
+- Maintainability Index: ${d.maintainabilityIndex}%
+
+## Static Code Analysis Issues
+${d.issuesSummary || "No issues found."}
+
+## AI Code Review & Suggestions (Gemini)
+${d.aiReview || "No AI review available."}
+`;
+    };
+
+    const handleCopyReport = async () => {
+        try {
+            await navigator.clipboard.writeText(buildReportText());
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch (err) {
+            console.error("Copy failed", err);
+        }
+    };
+
+    const handleDownloadReport = () => {
+        if (!selectedReport) return;
+        const blob = new Blob([buildReportText()], { type: "text/markdown;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${selectedReport.fileName.replace(/\.java$/i, "")}-review.md`;
+        a.click();
+        URL.revokeObjectURL(url);
+    };
 
     const fetchHistory = async () => {
         try {
@@ -218,13 +266,40 @@ export default function Dashboard() {
                             Analyzed at {new Date(selectedReport.data.analyzedAt).toLocaleString()}
                         </p>
                     </div>
-                    <button
-                        onClick={() => setSelectedReport(null)}
-                        className="text-slate-400 hover:text-white p-1"
-                        title="Close Report"
-                    >
-                        <X className="w-5 h-5" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                        <button
+                            onClick={handleCopyReport}
+                            className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-3 py-1.5 rounded-lg transition"
+                            title="Copy Report"
+                        >
+                            {copied ? (
+                                <>
+                                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                    Copied
+                                </>
+                            ) : (
+                                <>
+                                    <Copy className="w-3.5 h-3.5" />
+                                    Copy
+                                </>
+                            )}
+                        </button>
+                        <button
+                            onClick={handleDownloadReport}
+                            className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-3 py-1.5 rounded-lg transition"
+                            title="Download Markdown Report"
+                        >
+                            <Download className="w-3.5 h-3.5" />
+                            Download
+                        </button>
+                        <button
+                            onClick={() => setSelectedReport(null)}
+                            className="text-slate-400 hover:text-white p-1"
+                            title="Close Report"
+                        >
+                            <X className="w-5 h-5" />
+                        </button>
+                    </div>
                 </div>
 
                 {/* Complexity Metrics Grid */}
@@ -299,8 +374,10 @@ export default function Dashboard() {
                         <Bot className="w-4 h-4 text-purple-400" />
                         AI Code Review & Suggestions (Gemini)
                     </h4>
-                    <div className="bg-slate-950 border border-purple-500/30 rounded-lg p-4 text-sm text-slate-200 whitespace-pre-wrap leading-relaxed font-sans">
-                        {selectedReport.data.aiReview || "No AI review available for this submission yet."}
+                    <div className="bg-slate-950 border border-purple-500/30 rounded-lg p-5 text-sm text-slate-200 leading-relaxed space-y-3 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-purple-300 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:bg-slate-800 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-amber-300 [&_pre]:bg-slate-900 [&_pre]:p-3 [&_pre]:rounded-lg [&_pre]:overflow-x-auto [&_strong]:text-white">
+                        <ReactMarkdown>
+                            {selectedReport.data.aiReview || "No AI review available for this submission yet."}
+                        </ReactMarkdown>
                     </div>
                 </div>
             </div>
