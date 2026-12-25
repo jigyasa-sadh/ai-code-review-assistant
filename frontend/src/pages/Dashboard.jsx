@@ -20,6 +20,7 @@ import {
     Copy,
     Check,
     Download,
+    Search,
 } from "lucide-react";
 
 const SUBMISSIONS_API = "http://localhost:8080/api/submissions";
@@ -47,9 +48,10 @@ export default function Dashboard() {
     const [analyzingId, setAnalyzingId] = useState(null);
     const [selectedReport, setSelectedReport] = useState(null); // { fileName, data }
     const [copied, setCopied] = useState(false);
+    const [searchQuery, setSearchQuery] = useState("");
 
-    const userEmail = localStorage.getItem("userEmail") || "guest@example.com";
-    const userName = localStorage.getItem("userName") || "Jigyasa";
+    const userEmail = localStorage.getItem("userEmail") || "";
+    const userName = localStorage.getItem("userName") || "User";
 
     const buildReportText = () => {
         if (!selectedReport) return "";
@@ -113,6 +115,7 @@ ${d.aiReview || "No AI review available."}
 
     const handleLogout = () => {
         localStorage.removeItem("token");
+        localStorage.removeItem("user");
         localStorage.removeItem("userEmail");
         localStorage.removeItem("userName");
         navigate("/login");
@@ -615,14 +618,51 @@ ${d.aiReview || "No AI review available."}
                         {/* Analysis Report Card in History */}
                         {renderReportCard()}
 
+                        {/* Search Bar */}
+                        <div className="relative">
+                            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                            <input
+                                type="text"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="Search submissions by file name..."
+                                className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+                            />
+                            {searchQuery && (
+                                <button
+                                    onClick={() => setSearchQuery("")}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                                    title="Clear search"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            )}
+                        </div>
+
                         {/* Submission List */}
                         <div className="space-y-3">
-                            {history.length === 0 ? (
-                                <p className="text-slate-400 text-sm bg-slate-900/50 border border-slate-800 rounded-xl p-8 text-center">
-                                    No submissions yet. Upload a .java file or paste a snippet in "New Review".
-                                </p>
-                            ) : (
-                                history.map((item) => (
+                            {(() => {
+                                const filteredHistory = history.filter((item) =>
+                                    item.fileName.toLowerCase().includes(searchQuery.toLowerCase())
+                                );
+
+                                if (history.length === 0) {
+                                    return (
+                                        <p className="text-slate-400 text-sm bg-slate-900/50 border border-slate-800 rounded-xl p-8 text-center">
+                                            No submissions yet. Upload a .java file or paste a snippet in "New Review".
+                                        </p>
+                                    );
+                                }
+
+                                if (filteredHistory.length === 0) {
+                                    return (
+                                        <p className="text-slate-400 text-sm bg-slate-900/50 border border-slate-800 rounded-xl p-8 text-center">
+                                            No submissions found matching "{searchQuery}".
+                                        </p>
+                                    );
+                                }
+
+                                return filteredHistory.map((item) => (
                                     <div
                                         key={item.id}
                                         className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between"
@@ -664,8 +704,8 @@ ${d.aiReview || "No AI review available."}
                                             </button>
                                         </div>
                                     </div>
-                                ))
-                            )}
+                                ));
+                            })()}
                         </div>
                     </div>
                 )}
