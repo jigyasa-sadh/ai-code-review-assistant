@@ -1,4 +1,3 @@
-
 package com.jigyasa.codereview.service;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -21,25 +20,36 @@ public class AiReviewService {
 
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
+    private String detectLanguage(String fileName) {
+        if (fileName == null) return "Java";
+        String lower = fileName.toLowerCase();
+        if (lower.endsWith(".py")) return "Python";
+        if (lower.endsWith(".cpp") || lower.endsWith(".h") || lower.endsWith(".cc")) return "C++";
+        if (lower.endsWith(".js")) return "JavaScript";
+        return "Java";
+    }
+
     public String generateAiReview(String fileName, String codeContent, String staticIssues) {
         if (apiKey == null || apiKey.isBlank() || apiKey.equals("APNI_COPIED_API_KEY_YAHAN_PASTE_KAREIN")) {
             return "AI Review skipped: Gemini API key is not configured in application.properties.";
         }
 
+        String language = detectLanguage(fileName);
+
         String prompt = """
-                You are a senior Java code reviewer. Review the following Java file concisely and clearly.
+                You are a senior %s code reviewer. Review the following %s file concisely and clearly.
                 File Name: %s
                 Static Analysis Findings:
                 %s
 
-                Java Code:
+                %s Code:
                 %s
 
                 Provide your review in 3 short sections:
                 1. Key Issues & Bugs (if any)
                 2. Performance & Readability Suggestions
                 3. Improved Tip or Refactoring Example
-                """.formatted(fileName, staticIssues, codeContent);
+                """.formatted(language, language, fileName, staticIssues, language, codeContent);
 
         String jsonBody = """
                 {

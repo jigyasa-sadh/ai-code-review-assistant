@@ -17,6 +17,8 @@ import java.util.Map;
 @CrossOrigin(origins = "http://localhost:5173")
 public class SubmissionController {
 
+    private static final List<String> ALLOWED_EXTENSIONS = List.of(".java", ".py", ".cpp", ".js");
+
     private final CodeSubmissionRepository submissionRepository;
     private final CodeAnalysisRepository analysisRepository;
 
@@ -26,16 +28,23 @@ public class SubmissionController {
         this.analysisRepository = analysisRepository;
     }
 
+    private boolean isAllowedFile(String fileName) {
+        if (fileName == null) return false;
+        String lower = fileName.toLowerCase();
+        return ALLOWED_EXTENSIONS.stream().anyMatch(lower::endsWith);
+    }
+
     @PostMapping("/upload")
     public ResponseEntity<?> uploadFile(@RequestParam("file") MultipartFile file,
                                         @RequestParam("userEmail") String userEmail) {
         try {
             if (file.isEmpty()) {
-                return ResponseEntity.badRequest().body("Please select a non-empty .java file.");
+                return ResponseEntity.badRequest().body("Please select a non-empty source file.");
             }
             String originalName = file.getOriginalFilename();
-            if (originalName == null || !originalName.endsWith(".java")) {
-                return ResponseEntity.badRequest().body("Only .java source files are allowed.");
+            if (!isAllowedFile(originalName)) {
+                return ResponseEntity.badRequest()
+                        .body("Only .java, .py, .cpp, and .js source files are allowed.");
             }
 
             String content = new String(file.getBytes(), StandardCharsets.UTF_8);
@@ -55,14 +64,14 @@ public class SubmissionController {
 
     @PostMapping("/snippet")
     public ResponseEntity<?> submitSnippet(@RequestBody Map<String, String> payload) {
-        String fileName = payload.getOrDefault("fileName", "Snippet.java");
+        String fileName = payload.getOrDefault("fileName", "Main.java").trim();
         String codeContent = payload.get("codeContent");
         String userEmail = payload.get("userEmail");
 
         if (codeContent == null || codeContent.trim().isEmpty()) {
             return ResponseEntity.badRequest().body("Code content cannot be empty.");
         }
-        if (!fileName.endsWith(".java")) {
+        if (!isAllowedFile(fileName)) {
             fileName = fileName + ".java";
         }
 

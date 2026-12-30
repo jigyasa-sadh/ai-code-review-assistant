@@ -1,5 +1,6 @@
 
 package com.jigyasa.codereview.service;
+import com.jigyasa.codereview.dto.ResetPasswordRequest;
 
 import com.jigyasa.codereview.config.JwtUtil;
 import com.jigyasa.codereview.dto.AuthResponse;
@@ -46,5 +47,16 @@ public class AuthService {
         }
         String token = jwtUtil.generateToken(user.getEmail());
         return new AuthResponse(token, user.getName(), user.getEmail());
+    }
+    public void resetPassword(ResetPasswordRequest request) {
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new RuntimeException("User not found."));
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new RuntimeException("Current password is incorrect.");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
     }
 }
